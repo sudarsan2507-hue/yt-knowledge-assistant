@@ -1,14 +1,13 @@
 // --- SAFE INITIALIZATION BLOCK ---
-// If served from backend (port 8000), use relative path.
-// For ANY other origin (Live Server 5500/5501, file://, etc), point to backend at 8000.
-const API_BASE = 'https://yt-knowledge-assistant.onrender.com';
+// STRICT LOCAL DEVELOPMENT CONFIGURATION
+const API_BASE = 'http://127.0.0.1:8000';
 
 // Wait for DOM
 document.addEventListener('DOMContentLoaded', () => {
     if (window.lucide) {
         lucide.createIcons();
     }
-    console.log("System Initialized: Anime Mode Active");
+    console.log(`System Initialized: Anime Mode Active | Backend: ${API_BASE}`);
 
     // Initial Health Check
     checkBackendHealth();
@@ -54,14 +53,14 @@ async function processVideo() {
         const errContainer = document.getElementById('errorContainer');
         const errText = document.getElementById('errorText');
 
-        errText.innerText = "BACKEND OFFLINE! Cannot process video. Please start the backend server.";
+        errText.innerText = "BACKEND OFFLINE! Ensure 'uvicorn main:app --reload' is running on port 8000.";
         errContainer.style.display = 'flex';
         if (window.lucide) lucide.createIcons();
         return;
     }
 
     if (!url) {
-        alert("Please enter a URL first! (USER_ERROR)");
+        alert("Please enter a URL first!");
         return;
     }
 
@@ -69,27 +68,61 @@ async function processVideo() {
     setLoading(true);
 
     try {
-        console.log(`Sending request to ${API_BASE}/process_video...`);
-        const response = await fetch(`${API_BASE}/process_video`, {
+        const endpoint = `${API_BASE}/process_video`;
+        const payload = { url: url, language_mode: languageMode };
+
+        console.group("Process Video Debug Logs");
+        console.log(`[Frontend] Target Endpoint: ${endpoint}`);
+        console.log(`[Frontend] HTTP Method: POST`);
+        console.log(`[Frontend] Request Headers: Content-Type: application/json`);
+        console.log(`[Frontend] Payload:`, JSON.stringify(payload));
+
+        const response = await fetch(endpoint, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                url: url,
-                language_mode: languageMode
-            })
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
         });
 
+        console.log(`[Frontend] Response Received`);
+        console.log(`[Frontend] HTTP Status: ${response.status}`);
+        console.log(`[Frontend] Status Text: ${response.statusText}`);
+
+        // Get raw text first for debugging
+        const responseText = await response.text();
+        console.log(`[Frontend] Raw Response Body:`, responseText);
+        console.groupEnd();
+
         if (!response.ok) {
-            throw new Error(`Server Error: ${response.status} ${response.statusText}`);
+            let errorMessage = `Server Error: ${response.status} ${response.statusText}`;
+            try {
+                const errorJson = JSON.parse(responseText);
+                if (errorJson.detail) errorMessage = errorJson.detail;
+                if (errorJson.error) errorMessage = errorJson.error;
+            } catch (e) {
+                // If not JSON, use the raw text (truncated if too long)
+                errorMessage = responseText.substring(0, 100) || errorMessage;
+            }
+            throw new Error(errorMessage);
         }
 
-        const data = await response.json();
+        let data;
+        try {
+            data = JSON.parse(responseText);
+        } catch (e) {
+            throw new Error(`Failed to parse success JSON: ${e.message}`);
+        }
+
+        console.log(`[Frontend] Parsed Data:`, data);
+
         if (data.error) throw new Error(data.error);
 
         renderResults(data);
 
     } catch (error) {
-        console.error("Processing failed:", error);
+        console.error("[Frontend] Processing failed:", error);
+        console.groupEnd(); // Ensure group is closed if error occurred
 
         // Show styled error message
         const errContainer = document.getElementById('errorContainer');

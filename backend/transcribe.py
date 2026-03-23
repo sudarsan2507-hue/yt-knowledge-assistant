@@ -1,8 +1,8 @@
 import os
+import json
 from groq import Groq
 
 # Configure Groq
-# Ensure GROQ_API_KEY is in your environment variables
 client = Groq(
     api_key=os.environ.get("GROQ_API_KEY"),
 )
@@ -11,57 +11,65 @@ OUTPUT_DIR = "transcripts"
 
 def transcribe_audio(audio_path, attempt_translation=False):
     """
-    Transcribes audio using Groq (Distil-Whisper).
+    Transcribes audio using Groq Whisper.
+    Uses with_raw_response to get the full verbose_json body including segments,
+    since the SDK's cast_to=Transcription only keeps the 'text' field.
     Returns structured data with timestamps.
     """
     os.makedirs(OUTPUT_DIR, exist_ok=True)
-    
+
     action = "Translating" if attempt_translation else "Transcribing"
     print(f"{action} via Groq API: {audio_path}")
-    
+
     try:
         with open(audio_path, "rb") as file:
-            # Groq implementation usually matches OpenAI's
-            # Pass the file object directly instead of reading it into memory
-            
             if attempt_translation:
-                 # Use translations endpoint (Audio -> English Text)
-                transcript = client.audio.translations.create(
+                # Use raw response to get full JSON (translations endpoint)
+                raw = client.audio.translations.with_raw_response.create(
                     file=(os.path.basename(audio_path), file),
                     model="whisper-large-v3",
                     response_format="verbose_json",
+                    timestamp_granularities=["segment"],
                 )
             else:
-                # Standard transcription (Audio -> Same Language Text)
-                transcript = client.audio.transcriptions.create(
+                # Use raw response to get full JSON (transcriptions endpoint)
+                raw = client.audio.transcriptions.with_raw_response.create(
                     file=(os.path.basename(audio_path), file),
                     model="whisper-large-v3",
                     response_format="verbose_json",
+                    timestamp_granularities=["segment"],
                 )
-        
-        # Parse segments for UI
-        # Groq verbose_json return object has .segments list
-        transcript_data = []
-        full_text = transcript.text
-        
-        segments = getattr(transcript, "segments", [])
-        
-        for segment in segments:
-            # Format: [00:12] Text...
-            start_time = int(segment.get("start", 0))
-            minutes = start_time // 60
-            seconds = start_time % 60
-            time_str = f"[{minutes:02d}:{seconds:02d}]"
-            
-            text = segment.get("text", "").strip()
-            
-            transcript_data.append({
-                "time": time_str,
-                "text": text
-            })
 
-        print(f"Transcription complete. Length: {len(full_text)} chars")
-        
+        # Parse the raw JSON body — this contains ALL fields including segments
+        # raw.json() reads the HTTP response body and parses it as JSON
+        response_json = raw.json()
+        print(f"[TRANSCRIPT] Raw keys in response: {list(response_json.keys())}")
+
+        full_text = response_json.get("text", "")
+        segments_raw = response_json.get("segments", []) or []
+
+        print(f"[TRANSCRIPT] Segments count: {len(segments_raw)}")
+        if segments_raw:
+            print(f"[TRANSCRIPT] First segment sample: {segments_raw[0]}")
+
+        transcript_data = []
+        for segment in segments_raw:
+            # segments are plain dicts from JSON
+            start_time = float(segment.get("start", 0))
+            text = str(segment.get("text", "") or "").strip()
+
+            minutes = int(start_time) // 60
+            seconds = int(start_time) % 60
+            time_str = f"[{minutes:02d}:{seconds:02d}]"
+
+            if text:
+                transcript_data.append({
+                    "time": time_str,
+                    "text": text
+                })
+
+        print(f"Transcription complete. Length: {len(full_text)} chars, Segments parsed: {len(transcript_data)}")
+
         return {
             "full_text": full_text,
             "segments": transcript_data

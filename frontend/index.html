@@ -10,7 +10,7 @@
         href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;600;800&family=M+PLUS+Rounded+1c:wght@400;700;900&display=swap"
         rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/lucide/0.263.1/lucide.min.js"></script>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=3">
     <style>
         /* Inline styles moved to style.css */
     </style>
@@ -104,11 +104,10 @@
                 <h2 style="margin-top: 0; color: var(--anime-cyan);">
                     <i data-lucide="message-circle"></i> ASK ME ANYTHING
                 </h2>
-                <div class="input-group">
+                <div class="chat-input-row">
                     <input type="text" id="chatInput" placeholder="Type your question..."
                         onkeydown="if(event.key==='Enter') sendChat()">
-                    <button class="action-btn" style="background: var(--anime-pink); color: white;" onclick="sendChat()"
-                        id="chatBtn">SEND</button>
+                    <button class="action-btn send-btn" onclick="sendChat()" id="chatBtn">SEND</button>
                 </div>
                 <div class="chat-box" id="chatBox">
                     <div class="msg ai">
@@ -119,7 +118,7 @@
         </div>
     </div>
 
-    <script src="script.js"></script>
+    <script src="script.js?v=3"></script>
 </body>
 
 </html>
