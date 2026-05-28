@@ -53,7 +53,7 @@ async function processVideo() {
         const errContainer = document.getElementById('errorContainer');
         const errText = document.getElementById('errorText');
 
-        errText.innerText = "BACKEND OFFLINE! Ensure 'uvicorn main:app --reload' is running on port 8000.";
+        errText.innerText = "BACKEND OFFLINE! Ensure 'uvicorn backend.app:app --reload' is running on port 8000.";
         errContainer.style.display = 'flex';
         if (window.lucide) lucide.createIcons();
         return;
