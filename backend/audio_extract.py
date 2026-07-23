@@ -1,32 +1,72 @@
 import os
 import sys
+import shutil
 import subprocess
 from fastapi import HTTPException
 
-# STRICT LOCAL CONFIGURATION
-YT_DLP_PATH = r"D:\Projects\yt-knowledge-assistant\yt-dlp.exe"
+# Project root derived from this file's location (backend/ -> project root),
+# so the app works on any machine / OS, not just one hardcoded Windows path.
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def resolve_yt_dlp():
+    """
+    Resolve how to invoke yt-dlp, in priority order:
+      1. YT_DLP_PATH env var (explicit override)
+      2. A bundled yt-dlp.exe / yt-dlp next to the project root (local dev)
+      3. yt-dlp found on PATH (installed binary)
+      4. The yt-dlp Python module (`python -m yt_dlp`) from requirements.txt
+
+    Returns a command prefix as a list, e.g. ["yt-dlp"] or
+    [sys.executable, "-m", "yt_dlp"].
+    """
+    # 1. Explicit override
+    env_path = os.environ.get("YT_DLP_PATH")
+    if env_path and os.path.exists(env_path):
+        return [env_path]
+
+    # 2. Bundled binary next to project root (Windows .exe or plain binary)
+    for name in ("yt-dlp.exe", "yt-dlp"):
+        candidate = os.path.join(PROJECT_ROOT, name)
+        if os.path.exists(candidate):
+            return [candidate]
+
+    # 3. On PATH
+    on_path = shutil.which("yt-dlp")
+    if on_path:
+        return [on_path]
+
+    # 4. Python module fallback (yt-dlp is in requirements.txt)
+    try:
+        import yt_dlp  # noqa: F401
+        return [sys.executable, "-m", "yt_dlp"]
+    except ImportError:
+        pass
+
+    raise HTTPException(
+        status_code=500,
+        detail=(
+            "yt-dlp is not available. Install it (`pip install yt-dlp`), put a "
+            "yt-dlp binary on PATH, or set the YT_DLP_PATH env var."
+        ),
+    )
+
 
 def extract_audio(youtube_url: str):
     """
-    Extracts audio using the standalone yt-dlp.exe at D:\\Projects\\yt-knowledge-assistant\\yt-dlp.exe.
-    - Forces --js-runtimes node
-    - Uses bestaudio
-    - Strict local debugging
+    Extracts audio from a YouTube URL using yt-dlp (binary or Python module).
+    - Uses bestaudio, converts to mp3 via ffmpeg
+    - Cross-platform: no hardcoded paths
     """
     print(f"DEBUG: Current Working Directory: {os.getcwd()}")
-    
-    # Ensure output directory exists
-    # Absolute path to be safe
-    # Based on project root D:\Projects\yt-knowledge-assistant
-    project_root = r"D:\Projects\yt-knowledge-assistant"
+
+    project_root = PROJECT_ROOT
     output_dir = os.path.join(project_root, "audio")
     os.makedirs(output_dir, exist_ok=True)
-    
-    # 1. Verify Executable
-    if not os.path.exists(YT_DLP_PATH):
-        raise HTTPException(status_code=500, detail=f"Critical Server Error: yt-dlp.exe not found at {YT_DLP_PATH}")
 
-    print(f"DEBUG: Using yt-dlp binary: {YT_DLP_PATH}")
+    # 1. Resolve yt-dlp invocation
+    yt_dlp_cmd = resolve_yt_dlp()
+    print(f"DEBUG: Using yt-dlp command: {yt_dlp_cmd}")
 
     # 2. Cookie Handling
     cookie_file = os.path.join(project_root, "cookies.txt")
@@ -40,7 +80,7 @@ def extract_audio(youtube_url: str):
     output_template = os.path.join(output_dir, "%(id)s.%(ext)s")
     
     cmd = [
-        YT_DLP_PATH,
+        *yt_dlp_cmd,
         "-f", "bestaudio/best",        # Best audio
         "-x",                          # Extract audio
         "--audio-format", "mp3",       # MP3
