@@ -12,3 +12,13 @@ venv/
 *.sqlite
 yt-dlp.exe
 cookies.txt
+
+# Binaries / caches that should not be committed
+*.exe
+*.zip
+ffmpeg/
+node-v*/
+fastembed_cache/
+chunks/
+backend/chunks/
+backend/transcripts/
