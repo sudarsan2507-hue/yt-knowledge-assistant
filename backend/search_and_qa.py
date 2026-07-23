@@ -13,11 +13,11 @@ def cosine_similarity(a, b):
     return np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b))
 
 
-def search(query):
+def search(query, video_id=None):
     model = get_model()
-    
+
     # FastEmbed returns a generator of length 1 for single query
-    print(f"Embedding query: {query}")
+    print(f"Embedding query: {query} (video_id={video_id})")
     query_generator = model.embed([query])
     query_vec = list(query_generator)[0].astype(np.float32)
 
@@ -32,6 +32,7 @@ def search(query):
     cur.execute("""
         CREATE TABLE IF NOT EXISTS embeddings (
             id INTEGER PRIMARY KEY,
+            video_id TEXT,
             source TEXT,
             chunk_id INTEGER,
             text TEXT,
@@ -39,7 +40,12 @@ def search(query):
         )
     """)
 
-    cur.execute("SELECT text, vector FROM embeddings")
+    # Restrict retrieval to the selected video when provided, so Q&A is scoped
+    # to the video the user is actually looking at.
+    if video_id:
+        cur.execute("SELECT text, vector FROM embeddings WHERE video_id = ?", (video_id,))
+    else:
+        cur.execute("SELECT text, vector FROM embeddings")
     rows = cur.fetchall()
 
     scored = []
