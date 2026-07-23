@@ -31,10 +31,11 @@ app = FastAPI()
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
+    # Log full detail server-side, but don't leak internals to the client.
     logger.error(f"Global Exception: {exc}", exc_info=True)
     return JSONResponse(
         status_code=500,
-        content={"error": str(exc), "type": type(exc).__name__}
+        content={"error": "An internal server error occurred. Please try again."}
     )
 
 
@@ -71,7 +72,10 @@ def process_video_endpoint(data: ProcessRequest):
         return result
     except Exception as e:
         logger.error(f"Processing Error: {e}", exc_info=True)
-        return JSONResponse(status_code=500, content={"error": str(e)})
+        return JSONResponse(
+            status_code=500,
+            content={"error": "Video processing failed. Please try again with a different video."}
+        )
 
 
 @app.post("/ask")
@@ -93,7 +97,10 @@ def ask(data: AskRequest):
         }
     except Exception as e:
         logger.error(f"QA Error: {e}", exc_info=True)
-        return JSONResponse(status_code=500, content={"error": str(e)})
+        return JSONResponse(
+            status_code=500,
+            content={"error": "Could not answer the question. Please try again."}
+        )
 
 # Mount Frontend Static Files (Last to avoid blocking API)
 static_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "frontend")
