@@ -16,6 +16,8 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 let isBackendOnline = false;
+// Tracks the currently loaded video so Q&A is scoped to it.
+let currentVideoId = null;
 
 async function checkBackendHealth() {
     const statusBadge = document.getElementById('connectionStatus');
@@ -118,6 +120,9 @@ async function processVideo() {
 
         if (data.error) throw new Error(data.error);
 
+        // Remember which video this is so questions are scoped to it.
+        currentVideoId = data.video_id || null;
+
         renderResults(data);
 
     } catch (error) {
@@ -165,7 +170,7 @@ async function sendChat() {
         const response = await fetch(`${API_BASE}/ask`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ question: txt })
+            body: JSON.stringify({ question: txt, video_id: currentVideoId })
         });
 
         if (!response.ok) {

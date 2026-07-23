@@ -53,6 +53,7 @@ def health_check():
 
 class AskRequest(BaseModel):
     question: str
+    video_id: str | None = None
 
 
 class ProcessRequest(BaseModel):
@@ -75,17 +76,17 @@ def process_video_endpoint(data: ProcessRequest):
 
 @app.post("/ask")
 def ask(data: AskRequest):
-    logger.info(f"Asking: {data.question}")
+    logger.info(f"Asking: {data.question} (video_id={data.video_id})")
     try:
-        # Step 5: retrieve relevant chunks
-        results = search(data.question)
-    
+        # Step 5: retrieve relevant chunks (scoped to the selected video if given)
+        results = search(data.question, video_id=data.video_id)
+
         # extract only text from results
         context = [text for _, text in results]
-    
+
         # Step 6: generate final answer
         answer = generate_answer(data.question, context)
-    
+
         return {
             "question": data.question,
             "answer": answer

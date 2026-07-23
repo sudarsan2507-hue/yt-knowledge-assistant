@@ -4,7 +4,8 @@ from groq import Groq
 from backend.audio_extract import extract_audio
 from backend.transcribe import transcribe_audio
 from backend.chunks_text import chunk_text
-from backend.embed_chunks import embed_chunks, reset_db
+from backend.embed_chunks import embed_chunks, reset_video
+from backend.transcript_fetch import extract_video_id, fetch_official_transcript
 
 client = Groq(
     api_key=os.environ.get("GROQ_API_KEY"),
@@ -61,50 +62,60 @@ def generate_structured_summary(text, language_mode="original"):
 def process_youtube_video(url, language_mode="original"):
     print(f"--- Starting processing for {url} [Mode: {language_mode}] ---")
 
-    # 1. Extract Audio
-    print("1. Downloading audio...")
-    try:
-        audio_path = extract_audio(url)
-        print(f"   Audio saved to: {audio_path}")
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        error_msg = str(e)
-        
-        # Sanitize error message for UI
-        if "Sign in" in error_msg:
-            ui_msg = "This video is age-restricted or requires sign-in."
-        elif "Video unavailable" in error_msg:
-            ui_msg = "This video is unavailable (private or deleted)."
-        elif "Requested format" in error_msg or "ffmpeg" in error_msg.lower():
-             ui_msg = "Server Configuration Error: Audio processor (FFmpeg) not found. Please check deployment logs."
-        elif "empty" in error_msg.lower():
-             ui_msg = "Download failed (Empty file). Try a different video."
-        else:
-            ui_msg = f"Audio download failed. (Technicals: {error_msg[:50]}...)"
+    # Identify the video so we can store/query its chunks independently.
+    video_id = extract_video_id(url) or url
 
-        print(f"   Audio download failed: {error_msg}")
-        return {"error": ui_msg}
+    transcript_text = None
+    transcript_segments = None
+    audio_path = None
 
-    # 2. Transcribe
-    print("2. Transcribing...")
-    try:
-        # Get absolute path for transcribe
-        abs_audio_path = os.path.abspath(audio_path)
-        
-        # Determine if we need to translate to English
-        attempt_translation = (language_mode == "english")
-        
-        transcript_data = transcribe_audio(abs_audio_path, attempt_translation=attempt_translation)
-        
-        # Unpack
-        transcript_text = transcript_data["full_text"]
-        transcript_segments = transcript_data["segments"]
-        
-        print(f"   Transcription complete. Length: {len(transcript_text)} chars")
-    except Exception as e:
-        print(f"   Transcription failed: {e}")
-        return {"error": str(e)}
+    # 1. Fast path: use official captions if the video has them.
+    #    Avoids the audio download + Whisper cost and dodges most bot blocks.
+    print("1a. Trying official captions...")
+    captions = fetch_official_transcript(video_id, language_mode=language_mode)
+    if captions and captions.get("full_text"):
+        transcript_text = captions["full_text"]
+        transcript_segments = captions["segments"]
+        print(f"   Using captions. Length: {len(transcript_text)} chars")
+
+    # 1b. Fallback: download audio and transcribe with Whisper.
+    if transcript_text is None:
+        print("1b. No captions. Downloading audio...")
+        try:
+            audio_path = extract_audio(url)
+            print(f"   Audio saved to: {audio_path}")
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            error_msg = str(e)
+
+            # Sanitize error message for UI
+            if "Sign in" in error_msg:
+                ui_msg = "This video is age-restricted or requires sign-in."
+            elif "Video unavailable" in error_msg:
+                ui_msg = "This video is unavailable (private or deleted)."
+            elif "Requested format" in error_msg or "ffmpeg" in error_msg.lower():
+                ui_msg = "Server Configuration Error: Audio processor (FFmpeg) not found. Please check deployment logs."
+            elif "empty" in error_msg.lower():
+                ui_msg = "Download failed (Empty file). Try a different video."
+            else:
+                ui_msg = f"Audio download failed. (Technicals: {error_msg[:50]}...)"
+
+            print(f"   Audio download failed: {error_msg}")
+            return {"error": ui_msg}
+
+        # 2. Transcribe
+        print("2. Transcribing...")
+        try:
+            abs_audio_path = os.path.abspath(audio_path)
+            attempt_translation = (language_mode == "english")
+            transcript_data = transcribe_audio(abs_audio_path, attempt_translation=attempt_translation)
+            transcript_text = transcript_data["full_text"]
+            transcript_segments = transcript_data["segments"]
+            print(f"   Transcription complete. Length: {len(transcript_text)} chars")
+        except Exception as e:
+            print(f"   Transcription failed: {e}")
+            return {"error": "Transcription failed. Please try a different video."}
 
     # 3. Summarize (Topic/Subtopic)
     print("3. Generating structured summary (Calling Groq Llama 3)...")
@@ -113,24 +124,25 @@ def process_youtube_video(url, language_mode="original"):
 
     # 4. Chunk & Embed for Q&A
     print("4. Chunking and Embedding...")
-    reset_db()  # Clear previous video context
+    reset_video(video_id)  # Clear only THIS video's previous chunks (re-processing)
     chunks = chunk_text(transcript_text, chunk_size=500, overlap=100)
-    
+
     # Prepare chunks with IDs
     chunks_data = [
         {"chunk_id": i, "text": chunk}
         for i, chunk in enumerate(chunks)
     ]
-    
-    # Use video title from summary as source name, or filename
-    video_title = structure.get("title", os.path.basename(audio_path))
-    embed_chunks(chunks_data, source_name=video_title)
 
-    # Attach structured transcript to result
+    # Use video title from summary as source name
+    video_title = structure.get("title") or video_id
+    embed_chunks(chunks_data, video_id=video_id, source_name=video_title)
+
+    # Attach structured transcript + id to result
     structure["transcript"] = transcript_segments
+    structure["video_id"] = video_id
 
-    # Cleanup: Delete audio file to save space
-    if os.path.exists(audio_path):
+    # Cleanup: Delete audio file to save space (only if we downloaded one)
+    if audio_path and os.path.exists(audio_path):
         os.remove(audio_path)
         print(f"Deleted temporary audio file: {audio_path}")
 
