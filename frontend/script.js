@@ -254,6 +254,15 @@ function renderResults(data) {
                     <span class="visual-time">${v.time}</span>
                 </div>
                 <pre class="visual-text">${escapeHtml(v.text)}</pre>
+                <div class="frame-chat">
+                    <div class="frame-chat-box" id="frameChat-${i}"></div>
+                    <div class="frame-chat-input">
+                        <input type="text" id="frameInput-${i}"
+                            placeholder="Ask about this moment..."
+                            onkeydown="if(event.key==='Enter'){askFrame(${i})}">
+                        <button onclick="askFrame(${i})">Ask</button>
+                    </div>
+                </div>
             </div>
         `).join('');
         visualSection.style.display = 'block';
@@ -283,6 +292,51 @@ function escapeHtml(str) {
     const div = document.createElement('div');
     div.textContent = str == null ? '' : String(str);
     return div.innerHTML;
+}
+
+// Per-frame chat: ask a question focused on one on-screen moment.
+async function askFrame(i) {
+    const v = currentVisuals[i];
+    if (!v) return;
+    const input = document.getElementById(`frameInput-${i}`);
+    const box = document.getElementById(`frameChat-${i}`);
+    const q = (input.value || '').trim();
+    if (!q) return;
+
+    if (!isBackendOnline) {
+        appendFrameMsg(box, "Backend offline.", 'ai');
+        return;
+    }
+
+    appendFrameMsg(box, q, 'user');
+    input.value = '';
+
+    try {
+        const res = await fetch(`${API_BASE}/ask`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                question: q,
+                video_id: currentVideoId,
+                focus: `${v.time} ${v.text}`
+            })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `Server ${res.status}`);
+        appendFrameMsg(box, data.answer, 'ai');
+    } catch (e) {
+        appendFrameMsg(box, `Error: ${e.message}`, 'ai');
+    }
+}
+
+function appendFrameMsg(box, text, sender) {
+    const d = document.createElement('div');
+    d.className = `frame-msg ${sender}`;
+    d.innerHTML = sender === 'ai'
+        ? `<strong>AI:</strong> ${escapeHtml(text).replace(/\n/g, '<br>')}`
+        : escapeHtml(text);
+    box.appendChild(d);
+    box.scrollTop = box.scrollHeight;
 }
 
 function addMessage(text, sender) {
