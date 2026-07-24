@@ -279,6 +279,73 @@ button.action-btn:hover {
     opacity: 0.85;
 }
 
+/* Per-frame mini chat */
+.frame-chat {
+    border-top: 1px dashed rgba(255, 105, 180, 0.3);
+    padding-top: 0.6rem;
+}
+
+.frame-chat-box {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    margin-bottom: 0.5rem;
+}
+
+.frame-chat-box:empty {
+    margin-bottom: 0;
+}
+
+.frame-msg {
+    padding: 0.4rem 0.6rem;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    line-height: 1.45;
+    max-width: 90%;
+}
+
+.frame-msg.user {
+    align-self: flex-end;
+    background: var(--anime-cyan);
+    color: black;
+}
+
+.frame-msg.ai {
+    align-self: flex-start;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--anime-text);
+}
+
+.frame-chat-input {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.frame-chat-input input {
+    flex: 1;
+    background: rgba(0, 0, 0, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 8px;
+    padding: 0.5rem 0.7rem;
+    color: white;
+    font-size: 0.9rem;
+}
+
+.frame-chat-input button {
+    background: var(--anime-pink);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 0 1rem;
+    font-family: var(--font-cute);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.frame-chat-input button:hover {
+    filter: brightness(1.1);
+}
+
 button.action-btn:active {
     transform: translate(2px, 2px);
     box-shadow: 0px 0px 0px black;
