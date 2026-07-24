@@ -60,13 +60,18 @@ class AskRequest(BaseModel):
 class ProcessRequest(BaseModel):
     url: str
     language_mode: str = "original"
+    analyze_visuals: bool = False
 
 
 @app.post("/process_video")
 def process_video_endpoint(data: ProcessRequest):
-    logger.info(f"Processing URL: {data.url} | Mode: {data.language_mode}")
+    logger.info(f"Processing URL: {data.url} | Mode: {data.language_mode} | Visuals: {data.analyze_visuals}")
     try:
-        result = process_youtube_video(data.url, language_mode=data.language_mode)
+        result = process_youtube_video(
+            data.url,
+            language_mode=data.language_mode,
+            analyze_visuals=data.analyze_visuals,
+        )
         if "error" in result:
              logger.error(f"Processing failed logic: {result['error']}")
         return result
