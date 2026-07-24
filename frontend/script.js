@@ -239,6 +239,21 @@ function renderResults(data) {
         });
     }
 
+    // Render On-Screen Text (visuals) panel
+    const visualSection = document.getElementById('visualSection');
+    const visualBox = document.getElementById('visualBox');
+    if (data.visual && Array.isArray(data.visual) && data.visual.length > 0) {
+        visualBox.innerHTML = data.visual.map(v => `
+            <div class="visual-item">
+                <span class="visual-time">${v.time}</span>
+                <pre class="visual-text">${escapeHtml(v.text)}</pre>
+            </div>
+        `).join('');
+        visualSection.style.display = 'block';
+    } else {
+        visualSection.style.display = 'none';
+    }
+
     // Render Transcript
     const tBox = document.getElementById('transcriptBox');
     if (data.transcript) {
@@ -255,6 +270,12 @@ function renderResults(data) {
 
     // Scroll to results
     document.getElementById('resultsArea').scrollIntoView({ behavior: 'smooth' });
+}
+
+function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str == null ? '' : String(str);
+    return div.innerHTML;
 }
 
 function addMessage(text, sender) {

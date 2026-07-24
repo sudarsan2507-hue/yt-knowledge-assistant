@@ -222,6 +222,43 @@ button.action-btn:hover {
     height: 16px;
 }
 
+.visual-box {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-top: 1rem;
+    max-height: 340px;
+    overflow-y: auto;
+}
+
+.visual-item {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 105, 180, 0.35);
+    border-radius: 10px;
+    padding: 0.6rem 0.8rem;
+}
+
+.visual-time {
+    color: var(--anime-yellow);
+    font-family: monospace;
+    font-weight: 700;
+    flex-shrink: 0;
+    padding-top: 0.15rem;
+}
+
+.visual-text {
+    margin: 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: monospace;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    color: var(--anime-text);
+}
+
 button.action-btn:active {
     transform: translate(2px, 2px);
     box-shadow: 0px 0px 0px black;
