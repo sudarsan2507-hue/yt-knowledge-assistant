@@ -49,6 +49,8 @@ async function processVideo() {
     const url = urlInput.value.trim();
     const languageSelect = document.getElementById('languageSelect');
     const languageMode = languageSelect ? languageSelect.value : 'original';
+    const visualsToggle = document.getElementById('analyzeVisuals');
+    const analyzeVisuals = visualsToggle ? visualsToggle.checked : false;
 
     if (!isBackendOnline) {
         // Show styled error message for offline
@@ -71,7 +73,7 @@ async function processVideo() {
 
     try {
         const endpoint = `${API_BASE}/process_video`;
-        const payload = { url: url, language_mode: languageMode };
+        const payload = { url: url, language_mode: languageMode, analyze_visuals: analyzeVisuals };
 
         console.group("Process Video Debug Logs");
         console.log(`[Frontend] Target Endpoint: ${endpoint}`);
