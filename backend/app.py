@@ -55,6 +55,9 @@ def health_check():
 class AskRequest(BaseModel):
     question: str
     video_id: str | None = None
+    # Optional: on-screen text of a specific frame/moment, so the answer can be
+    # focused on "what's shown here" rather than the whole video.
+    focus: str | None = None
 
 
 class ProcessRequest(BaseModel):
@@ -92,6 +95,11 @@ def ask(data: AskRequest):
 
         # extract only text from results
         context = [text for _, text in results]
+
+        # If the question is about a specific frame, put that frame's on-screen
+        # text first so the answer is grounded in what's shown at that moment.
+        if data.focus:
+            context = [f"On-screen text at this moment:\n{data.focus}"] + context
 
         # Step 6: generate final answer
         answer = generate_answer(data.question, context)
