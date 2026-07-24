@@ -25,6 +25,7 @@ from backend.audio_extract import resolve_yt_dlp, PROJECT_ROOT
 FRAME_INTERVAL_SEC = 15
 MAX_FRAMES = 150
 MIN_TEXT_LEN = 8   # ignore frames whose OCR text is too short to be meaningful
+MAX_KEPT = 24      # cap distinct frames returned (keeps the response payload sane)
 THUMB_WIDTH = 480  # downscale width for the embedded preview image
 
 
@@ -199,6 +200,8 @@ def extract_visual_text(url):
                 "text": text,
                 "image": _thumb_data_uri(img),
             })
+            if len(results) >= MAX_KEPT:
+                break
 
         print(f"[VISUAL] Captured {len(results)} distinct on-screen text blocks.")
         return results
