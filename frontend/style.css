@@ -233,20 +233,39 @@ button.action-btn:hover {
 
 .visual-item {
     display: flex;
-    gap: 0.75rem;
-    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.6rem;
     background: rgba(0, 0, 0, 0.35);
     border: 1px solid rgba(255, 105, 180, 0.35);
-    border-radius: 10px;
-    padding: 0.6rem 0.8rem;
+    border-radius: 12px;
+    padding: 0.8rem;
+}
+
+.visual-media {
+    position: relative;
+    align-self: flex-start;
+    max-width: 100%;
+}
+
+.visual-img {
+    display: block;
+    max-width: 100%;
+    width: 480px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .visual-time {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    background: rgba(0, 0, 0, 0.75);
     color: var(--anime-yellow);
     font-family: monospace;
     font-weight: 700;
-    flex-shrink: 0;
-    padding-top: 0.15rem;
+    font-size: 0.85rem;
+    padding: 2px 8px;
+    border-radius: 6px;
 }
 
 .visual-text {
@@ -254,9 +273,10 @@ button.action-btn:hover {
     white-space: pre-wrap;
     word-break: break-word;
     font-family: monospace;
-    font-size: 0.88rem;
+    font-size: 0.85rem;
     line-height: 1.5;
     color: var(--anime-text);
+    opacity: 0.85;
 }
 
 button.action-btn:active {
