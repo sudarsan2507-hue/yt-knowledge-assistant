@@ -12,9 +12,11 @@ proceeds with the audio-only transcript.
 import os
 import re
 import glob
+import base64
 import shutil
 import subprocess
 import tempfile
+from io import BytesIO
 
 from backend.audio_extract import resolve_yt_dlp, PROJECT_ROOT
 
@@ -22,7 +24,8 @@ from backend.audio_extract import resolve_yt_dlp, PROJECT_ROOT
 # so a long lecture doesn't OCR thousands of images.
 FRAME_INTERVAL_SEC = 15
 MAX_FRAMES = 150
-MIN_TEXT_LEN = 8  # ignore frames whose OCR text is too short to be meaningful
+MIN_TEXT_LEN = 8   # ignore frames whose OCR text is too short to be meaningful
+THUMB_WIDTH = 480  # downscale width for the embedded preview image
 
 
 def _get_ffmpeg():
@@ -120,6 +123,21 @@ def _normalize(text):
     return re.sub(r"\s+", " ", text).strip().lower()
 
 
+def _thumb_data_uri(img):
+    """Downscale a frame and return it as a base64 JPEG data URI for inline display."""
+    try:
+        w, h = img.size
+        if w > THUMB_WIDTH:
+            img = img.resize((THUMB_WIDTH, int(h * THUMB_WIDTH / w)))
+        img = img.convert("RGB")
+        buf = BytesIO()
+        img.save(buf, format="JPEG", quality=60)
+        b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+        return f"data:image/jpeg;base64,{b64}"
+    except Exception:
+        return None
+
+
 def extract_visual_text(url):
     """
     Return a list of {"time": "[MM:SS]", "text": ...} for on-screen text, or
@@ -160,7 +178,8 @@ def extract_visual_text(url):
             idx = _frame_index(frame)
             timestamp = (idx - 1) * FRAME_INTERVAL_SEC if idx > 0 else 0
             try:
-                text = pytesseract.image_to_string(Image.open(frame)).strip()
+                img = Image.open(frame)
+                text = pytesseract.image_to_string(img).strip()
             except Exception:
                 continue
 
@@ -175,7 +194,11 @@ def extract_visual_text(url):
                 continue
             last_norm = norm
 
-            results.append({"time": _format_time(timestamp), "text": text})
+            results.append({
+                "time": _format_time(timestamp),
+                "text": text,
+                "image": _thumb_data_uri(img),
+            })
 
         print(f"[VISUAL] Captured {len(results)} distinct on-screen text blocks.")
         return results
