@@ -1,4 +1,5 @@
 import os
+import re
 import json
 from groq import Groq
 from backend.audio_extract import extract_audio
@@ -6,6 +7,7 @@ from backend.transcribe import transcribe_audio
 from backend.chunks_text import chunk_text
 from backend.embed_chunks import embed_chunks, reset_video
 from backend.transcript_fetch import extract_video_id, fetch_official_transcript
+from backend.visual_extract import extract_visual_text
 
 client = Groq(
     api_key=os.environ.get("GROQ_API_KEY"),
@@ -59,8 +61,16 @@ def generate_structured_summary(text, language_mode="original"):
         return {"title": "Error", "summary": "Could not generate summary.", "topics": []}
 
 
-def process_youtube_video(url, language_mode="original"):
-    print(f"--- Starting processing for {url} [Mode: {language_mode}] ---")
+def _time_to_seconds(time_str):
+    """Parse a '[MM:SS]' marker into seconds for sorting."""
+    m = re.match(r"\[(\d+):(\d+)\]", time_str or "")
+    if not m:
+        return 0
+    return int(m.group(1)) * 60 + int(m.group(2))
+
+
+def process_youtube_video(url, language_mode="original", analyze_visuals=False):
+    print(f"--- Starting processing for {url} [Mode: {language_mode} | Visuals: {analyze_visuals}] ---")
 
     # Identify the video so we can store/query its chunks independently.
     video_id = extract_video_id(url) or url
@@ -117,15 +127,37 @@ def process_youtube_video(url, language_mode="original"):
             print(f"   Transcription failed: {e}")
             return {"error": "Transcription failed. Please try a different video."}
 
+    # 2c. Optional: capture on-screen text (slides, code, formulas) via OCR.
+    #     Best-effort — never blocks processing if it fails.
+    visual_segments = []
+    if analyze_visuals:
+        print("2c. Analyzing visuals (OCR on keyframes)...")
+        try:
+            visual_segments = extract_visual_text(url)
+            print(f"   Captured {len(visual_segments)} on-screen text blocks.")
+        except Exception as e:
+            print(f"   Visual analysis skipped: {e}")
+            visual_segments = []
+
+    # Build the text used for summary + retrieval: spoken transcript plus any
+    # on-screen text, so the model can answer questions about slides/diagrams.
+    content_text = transcript_text
+    if visual_segments:
+        visual_block = "\n".join(f"{v['time']} {v['text']}" for v in visual_segments)
+        content_text = (
+            f"{transcript_text}\n\n"
+            f"[ON-SCREEN TEXT captured from the video's slides/visuals]\n{visual_block}"
+        )
+
     # 3. Summarize (Topic/Subtopic)
     print("3. Generating structured summary (Calling Groq Llama 3)...")
-    structure = generate_structured_summary(transcript_text, language_mode=language_mode)
+    structure = generate_structured_summary(content_text, language_mode=language_mode)
     print("   Summary generated.")
 
     # 4. Chunk & Embed for Q&A
     print("4. Chunking and Embedding...")
     reset_video(video_id)  # Clear only THIS video's previous chunks (re-processing)
-    chunks = chunk_text(transcript_text, chunk_size=500, overlap=100)
+    chunks = chunk_text(content_text, chunk_size=500, overlap=100)
 
     # Prepare chunks with IDs
     chunks_data = [
@@ -137,8 +169,18 @@ def process_youtube_video(url, language_mode="original"):
     video_title = structure.get("title") or video_id
     embed_chunks(chunks_data, video_id=video_id, source_name=video_title)
 
-    # Attach structured transcript + id to result
-    structure["transcript"] = transcript_segments
+    # Attach structured transcript + id to result. Visuals are exposed
+    # separately and also folded into the transcript timeline (marked) so the
+    # user can see what was on screen at each moment.
+    display_transcript = list(transcript_segments)
+    if visual_segments:
+        for v in visual_segments:
+            one_line = " ".join(v["text"].split())
+            display_transcript.append({"time": v["time"], "text": f"🖼 On-screen: {one_line}"})
+        display_transcript.sort(key=lambda s: _time_to_seconds(s.get("time", "[00:00]")))
+
+    structure["transcript"] = display_transcript
+    structure["visual"] = visual_segments
     structure["video_id"] = video_id
 
     # Cleanup: Delete audio file to save space (only if we downloaded one)
