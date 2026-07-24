@@ -18,6 +18,8 @@ document.addEventListener('DOMContentLoaded', () => {
 let isBackendOnline = false;
 // Tracks the currently loaded video so Q&A is scoped to it.
 let currentVideoId = null;
+// Captured on-screen frames (image + timestamp + text) for per-frame chat.
+let currentVisuals = [];
 
 async function checkBackendHealth() {
     const statusBadge = document.getElementById('connectionStatus');
@@ -239,13 +241,18 @@ function renderResults(data) {
         });
     }
 
-    // Render On-Screen Text (visuals) panel
+    // Render On-Screen Text (visuals) panel: image + timestamp tag + text +
+    // a mini-chat scoped to that specific moment.
     const visualSection = document.getElementById('visualSection');
     const visualBox = document.getElementById('visualBox');
-    if (data.visual && Array.isArray(data.visual) && data.visual.length > 0) {
-        visualBox.innerHTML = data.visual.map(v => `
+    currentVisuals = (data.visual && Array.isArray(data.visual)) ? data.visual : [];
+    if (currentVisuals.length > 0) {
+        visualBox.innerHTML = currentVisuals.map((v, i) => `
             <div class="visual-item">
-                <span class="visual-time">${v.time}</span>
+                <div class="visual-media">
+                    ${v.image ? `<img class="visual-img" src="${v.image}" alt="frame at ${v.time}">` : ''}
+                    <span class="visual-time">${v.time}</span>
+                </div>
                 <pre class="visual-text">${escapeHtml(v.text)}</pre>
             </div>
         `).join('');
