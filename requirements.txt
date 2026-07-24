@@ -9,3 +9,5 @@ youtube-transcript-api
 pydantic
 gunicorn
 imageio-ffmpeg
+pytesseract
+pillow
