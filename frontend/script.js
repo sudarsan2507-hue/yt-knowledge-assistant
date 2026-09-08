@@ -344,10 +344,10 @@ function addMessage(text, sender) {
     const div = document.createElement('div');
     div.className = `msg ${sender}`;
 
-    // Allow basic bold formatting
+    // Allow basic bold formatting (text is escaped first to prevent XSS)
     div.innerHTML = sender === 'ai'
-        ? `<strong>AI Buddy:</strong> ${text.replace(/\n/g, '<br>')}`
-        : text;
+        ? `<strong>AI Buddy:</strong> ${escapeHtml(text).replace(/\n/g, '<br>')}`
+        : escapeHtml(text);
 
     box.appendChild(div);
     box.scrollTop = box.scrollHeight;
