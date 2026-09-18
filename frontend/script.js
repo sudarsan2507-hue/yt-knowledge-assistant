@@ -13,7 +13,23 @@ document.addEventListener('DOMContentLoaded', () => {
     checkBackendHealth();
     // Poll every 5 seconds
     setInterval(checkBackendHealth, 5000);
+
+    initSpotlightBorder();
 });
+
+// Spotlight-border: the console card's border glow tracks the cursor via
+// CSS custom properties (--mx/--my), read by a radial-gradient mask in CSS.
+function initSpotlightBorder() {
+    const card = document.getElementById('consoleCard');
+    if (!card) return;
+    card.addEventListener('pointermove', (e) => {
+        const rect = card.getBoundingClientRect();
+        const x = ((e.clientX - rect.left) / rect.width) * 100;
+        const y = ((e.clientY - rect.top) / rect.height) * 100;
+        card.style.setProperty('--mx', `${x}%`);
+        card.style.setProperty('--my', `${y}%`);
+    });
+}
 
 let isBackendOnline = false;
 // Tracks the currently loaded video so Q&A is scoped to it.
@@ -66,7 +82,11 @@ async function processVideo() {
     }
 
     if (!url) {
-        alert("Please enter a URL first!");
+        const errContainer = document.getElementById('errorContainer');
+        const errText = document.getElementById('errorText');
+        errText.innerText = "Please paste a YouTube link first.";
+        errContainer.style.display = 'flex';
+        if (window.lucide) lucide.createIcons();
         return;
     }
 
@@ -77,28 +97,13 @@ async function processVideo() {
         const endpoint = `${API_BASE}/process_video`;
         const payload = { url: url, language_mode: languageMode, analyze_visuals: analyzeVisuals };
 
-        console.group("Process Video Debug Logs");
-        console.log(`[Frontend] Target Endpoint: ${endpoint}`);
-        console.log(`[Frontend] HTTP Method: POST`);
-        console.log(`[Frontend] Request Headers: Content-Type: application/json`);
-        console.log(`[Frontend] Payload:`, JSON.stringify(payload));
-
         const response = await fetch(endpoint, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
         });
 
-        console.log(`[Frontend] Response Received`);
-        console.log(`[Frontend] HTTP Status: ${response.status}`);
-        console.log(`[Frontend] Status Text: ${response.statusText}`);
-
-        // Get raw text first for debugging
         const responseText = await response.text();
-        console.log(`[Frontend] Raw Response Body:`, responseText);
-        console.groupEnd();
 
         if (!response.ok) {
             let errorMessage = `Server Error: ${response.status} ${response.statusText}`;
@@ -117,10 +122,8 @@ async function processVideo() {
         try {
             data = JSON.parse(responseText);
         } catch (e) {
-            throw new Error(`Failed to parse success JSON: ${e.message}`);
+            throw new Error(`Failed to parse response: ${e.message}`);
         }
-
-        console.log(`[Frontend] Parsed Data:`, data);
 
         if (data.error) throw new Error(data.error);
 
@@ -131,7 +134,6 @@ async function processVideo() {
 
     } catch (error) {
         console.error("[Frontend] Processing failed:", error);
-        console.groupEnd(); // Ensure group is closed if error occurred
 
         // Show styled error message
         const errContainer = document.getElementById('errorContainer');
@@ -199,10 +201,13 @@ function setLoading(isLoading) {
     const btn = document.getElementById('processBtn');
     const indicator = document.getElementById('loadingState');
 
+    const emptyState = document.getElementById('emptyState');
+
     if (isLoading) {
         btn.disabled = true;
         btn.innerText = "WAIT...";
         indicator.style.display = 'block';
+        if (emptyState) emptyState.style.display = 'none';   // clear the empty state while working
         startFactRotation();
     } else {
         btn.disabled = false;
@@ -221,7 +226,7 @@ function renderResults(data) {
     container.innerHTML = '';
 
     if (data.topics && Array.isArray(data.topics)) {
-        data.topics.forEach(t => {
+        data.topics.forEach((t, ti) => {
             let subHtml = t.subtopics.map(s => `
                 <div class="subtopic">
                     <strong>${s.name}</strong><br>
@@ -231,6 +236,7 @@ function renderResults(data) {
 
             const el = document.createElement('div');
             el.className = 'topic-item';
+            el.style.setProperty('--i', ti);   // stagger entry animation
             el.innerHTML = `
                 <div class="topic-header">
                     <i data-lucide="star" width="16"></i> ${t.title}
@@ -246,8 +252,17 @@ function renderResults(data) {
     const visualSection = document.getElementById('visualSection');
     const visualBox = document.getElementById('visualBox');
     currentVisuals = (data.visual && Array.isArray(data.visual)) ? data.visual : [];
-    if (currentVisuals.length > 0) {
-        visualBox.innerHTML = currentVisuals.map((v, i) => `
+    const visualMessage = data.visual_message || null;
+    const visualStatus = data.visual_status || null;
+
+    if (currentVisuals.length > 0 || visualMessage) {
+        // Status line: always tell the user whether this video can show images.
+        const statusClass = visualStatus === 'ok' ? 'visual-status ok' : 'visual-status warn';
+        const statusHtml = visualMessage
+            ? `<div class="${statusClass}">${escapeHtml(visualMessage)}</div>`
+            : '';
+
+        const cardsHtml = currentVisuals.map((v, i) => `
             <div class="visual-item">
                 <div class="visual-media">
                     ${v.image ? `<img class="visual-img" src="${v.image}" alt="frame at ${v.time}">` : ''}
@@ -265,6 +280,8 @@ function renderResults(data) {
                 </div>
             </div>
         `).join('');
+
+        visualBox.innerHTML = statusHtml + cardsHtml;
         visualSection.style.display = 'block';
     } else {
         visualSection.style.display = 'none';
@@ -274,7 +291,7 @@ function renderResults(data) {
     const tBox = document.getElementById('transcriptBox');
     if (data.transcript) {
         tBox.innerHTML = data.transcript.map(s =>
-            `<div style="margin-bottom: 0.5rem;"><span style="color: var(--anime-yellow);">${s.time}</span> ${s.text}</div>`
+            `<div style="margin-bottom: 0.5rem;"><span style="color: var(--yellow); font-family: var(--font-mono);">${s.time}</span> ${s.text}</div>`
         ).join('');
     }
 
@@ -354,26 +371,61 @@ function addMessage(text, sender) {
 }
 
 let factInterval;
-const FACTS = [
-    "AI Fact: Whisper uses 1.55 billion parameters! (Wait, I'm using base model...)",
-    "Did you know? YouTube uploads 500 hours of video every minute.",
+
+// Fallback filler shown if the news fetch hasn't landed yet (or fails) --
+// the loading state never depends on the network to have *something* to show.
+const FALLBACK_FACTS = [
     "Processing vectors... normalizing tensors... eating RAM...",
     "Hold tight! Generating knowledge from chaos.",
     "Almost there! Just connecting the neural dots."
 ];
 
+// Real tech headlines, fetched once and cached for the session. Source:
+// Hacker News' Algolia API (hn.algolia.com) -- free, no API key, tech-only.
+let techHeadlines = [];
+let techHeadlinesFetched = false;
+
+async function fetchTechHeadlines() {
+    if (techHeadlinesFetched) return;   // fetch once per page load, not per click
+    techHeadlinesFetched = true;
+    try {
+        const res = await fetch('https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=12');
+        if (!res.ok) throw new Error(`HN API ${res.status}`);
+        const data = await res.json();
+        techHeadlines = (data.hits || [])
+            .map(h => h.title)
+            .filter(Boolean)
+            .map(t => `📰 ${t}`);
+    } catch (e) {
+        console.warn('Tech headlines unavailable, using fallback filler:', e.message);
+        techHeadlines = [];
+    }
+}
+
 function startFactRotation() {
     const txt = document.querySelector('.loading-text');
+    // Kick off (or reuse) the headline fetch; rotation itself never waits on it.
+    fetchTechHeadlines();
+
     let i = 0;
     factInterval = setInterval(() => {
-        txt.innerText = FACTS[i % FACTS.length];
-        i++;
-    }, 3000);
+        const pool = techHeadlines.length ? techHeadlines : FALLBACK_FACTS;
+        // Crossfade instead of a continuous bounce -- reads cleanly even
+        // when a real headline is much longer than the placeholder facts.
+        txt.classList.add('is-swapping');
+        setTimeout(() => {
+            txt.innerText = pool[i % pool.length];
+            i++;
+            txt.classList.remove('is-swapping');
+        }, 220);
+    }, 3400);
 }
 
 function stopFactRotation() {
     clearInterval(factInterval);
-    document.querySelector('.loading-text').innerText = "WORKING ON IT... (~´･_･`)~";
+    const txt = document.querySelector('.loading-text');
+    txt.classList.remove('is-swapping');
+    txt.innerText = "WORKING ON IT... (~´･_･`)~";
 }
 
 function toggleTranscript() {
