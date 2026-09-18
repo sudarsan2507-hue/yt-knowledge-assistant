@@ -22,3 +22,9 @@ fastembed_cache/
 chunks/
 backend/chunks/
 backend/transcripts/
+
+# Local-only Claude skills (not part of the app)
+.claude/skills/
+
+# Scratch/debug output from manual testing
+scratch*
