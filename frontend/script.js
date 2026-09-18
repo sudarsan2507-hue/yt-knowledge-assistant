@@ -40,7 +40,11 @@ let currentVisuals = [];
 async function checkBackendHealth() {
     const statusBadge = document.getElementById('connectionStatus');
     const statusText = document.getElementById('statusText');
-    const icon = statusBadge.querySelector('i');
+    // Match by [data-lucide], not the `i` tag: after the first render the
+    // icon element becomes an <svg> (both our renderer and the real Lucide
+    // library replace it permanently), so an `i`-only selector would find
+    // nothing on every poll after the first and throw on the next line.
+    const icon = statusBadge.querySelector('[data-lucide]');
 
     try {
         const res = await fetch(`${API_BASE}/health`);
