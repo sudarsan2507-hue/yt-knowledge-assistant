@@ -27,6 +27,12 @@
 
 * { box-sizing: border-box; }
 
+/* Tells the browser this page wants dark-themed native UI chrome -- without
+   this, browser-rendered popups (the <select> dropdown list, autofill,
+   default scrollbars) fall back to the OS's light theme regardless of our
+   CSS, which is what was turning the language dropdown white when opened. */
+html { color-scheme: dark; }
+
 body {
     background-color: var(--bg);
     font-family: var(--font-main);
@@ -282,6 +288,7 @@ input[type="text"] {
     font-family: var(--font-main);
     font-size: 0.98rem;
     transition: border-color 0.2s, box-shadow 0.2s;
+    color-scheme: dark;
 }
 
 #videoUrl { padding-left: 2.6rem; }
@@ -290,6 +297,27 @@ input[type="text"]:focus {
     outline: none;
     border-color: var(--cyan);
     box-shadow: 0 0 0 3px rgba(34, 232, 255, 0.14);
+}
+
+/* Chrome/Edge force a white/yellow autofill background via :-webkit-autofill
+   that plain `background-color` cannot override (this is what turned the
+   URL field white after a paste). A huge inset box-shadow is the one thing
+   the browser doesn't block, and the long transition-delay stops the white
+   flash from showing before the shadow paints.
+   The same autofill state also resets font-size/font-family to the browser's
+   internal UA default (smaller than our own font) -- that's the "text gets
+   smaller when pasting" symptom, fixed here by re-asserting our own font. */
+input[type="text"]:-webkit-autofill,
+input[type="text"]:-webkit-autofill:hover,
+input[type="text"]:-webkit-autofill:focus,
+input[type="text"]:-webkit-autofill:active {
+    -webkit-box-shadow: 0 0 0 1000px #0d0e18 inset !important;
+    box-shadow: 0 0 0 1000px #0d0e18 inset !important;
+    -webkit-text-fill-color: white !important;
+    caret-color: white;
+    font-family: var(--font-main) !important;
+    font-size: 0.98rem !important;
+    transition: background-color 5000s ease-in-out 0s;
 }
 
 .console-row {
@@ -316,6 +344,9 @@ select.language-dropdown {
     -webkit-appearance: none;
     -moz-appearance: none;
     transition: border-color 0.2s;
+    /* Reinforces the html-level color-scheme so the browser-rendered
+       dropdown popup (which our CSS can't otherwise reach) opens dark. */
+    color-scheme: dark;
     background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2322e8ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
     background-repeat: no-repeat;
     background-position: right 0.9rem center;
