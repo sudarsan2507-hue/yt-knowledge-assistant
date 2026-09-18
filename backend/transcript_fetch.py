@@ -9,6 +9,11 @@ missing.
 import re
 from urllib.parse import urlparse, parse_qs
 
+# Below this density, captions are treated as too sparse to be a usable
+# transcript (real spoken dialogue is typically 400-900+ chars/minute;
+# this is a conservative floor well under even slow, halting speech).
+MIN_CAPTION_DENSITY = 200
+
 
 def extract_video_id(url: str):
     """
@@ -56,6 +61,16 @@ def _format_time(start_seconds: float) -> str:
     return f"[{total // 60:02d}:{total % 60:02d}]"
 
 
+def _estimated_duration_seconds(segments):
+    """Approximate covered duration from the last segment's '[MM:SS]' marker."""
+    if not segments:
+        return 0
+    m = re.match(r"\[(\d+):(\d+)\]", segments[-1].get("time", ""))
+    if not m:
+        return 0
+    return int(m.group(1)) * 60 + int(m.group(2))
+
+
 def fetch_official_transcript(video_id: str, language_mode: str = "original"):
     """
     Try to fetch official/auto captions for a video.
@@ -97,8 +112,28 @@ def fetch_official_transcript(video_id: str, language_mode: str = "original"):
     if not segments:
         return None
 
+    full_text = " ".join(text_parts)
+
+    # Some videos (music, reactions, heavy sound effects, cross-talk) have
+    # auto-captions that exist but are nearly empty -- a handful of stray
+    # words scattered across the whole runtime. Accepting those as "the
+    # transcript" produces a badly incomplete result even though captions
+    # technically "worked". Detect that and force the Whisper fallback,
+    # which actually transcribes the audio instead of trusting sparse
+    # auto-captions.
+    duration_s = _estimated_duration_seconds(segments)
+    if duration_s > 60:
+        chars_per_minute = len(full_text) / (duration_s / 60)
+        if chars_per_minute < MIN_CAPTION_DENSITY:
+            print(
+                f"[CAPTIONS] Captions for {video_id} are too sparse "
+                f"({len(full_text)} chars over ~{duration_s // 60}m, "
+                f"{chars_per_minute:.0f} chars/min) -- falling back to Whisper."
+            )
+            return None
+
     print(f"[CAPTIONS] Using official captions for {video_id}: {len(segments)} segments")
-    return {"full_text": " ".join(text_parts), "segments": segments}
+    return {"full_text": full_text, "segments": segments}
 
 
 def _list_and_pick(api, video_id, want_english):
