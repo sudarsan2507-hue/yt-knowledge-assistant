@@ -8,8 +8,8 @@
     --border: rgba(255, 255, 255, 0.09);
     --border-strong: rgba(255, 255, 255, 0.16);
 
-    --pink: #ff2f92;
-    --cyan: #22e8ff;
+    --pink: #ff1f8a;
+    --cyan: #18e6ff;
     --yellow: #ffd23f;
     --text: #cfd6f6;
     --text-dim: rgba(207, 214, 246, 0.62);
@@ -49,15 +49,17 @@ body {
 .mesh-blob {
     position: absolute;
     border-radius: 50%;
-    filter: blur(90px);
-    opacity: 0.35;
+    filter: blur(70px);
+    opacity: 0.4;
     animation: meshDrift 22s ease-in-out infinite;
     will-change: transform;
 }
 
-.mesh-1 { top: -10%; left: -8%; width: 46vw; height: 46vw; background: var(--pink); animation-duration: 24s; }
-.mesh-2 { bottom: -14%; right: -10%; width: 50vw; height: 50vw; background: var(--cyan); animation-duration: 28s; animation-direction: alternate-reverse; }
-.mesh-3 { top: 35%; left: 45%; width: 34vw; height: 34vw; background: var(--yellow); opacity: 0.14; animation-duration: 19s; }
+/* Kept in separate corners with a tighter blur radius so they read as
+   distinct accent zones instead of blending into a muddy midtone. */
+.mesh-1 { top: -14%; left: -12%; width: 32vw; height: 32vw; background: var(--pink); animation-duration: 24s; }
+.mesh-2 { bottom: -16%; right: -12%; width: 36vw; height: 36vw; background: var(--cyan); animation-duration: 28s; animation-direction: alternate-reverse; }
+.mesh-3 { top: 55%; right: 30%; width: 20vw; height: 20vw; background: var(--yellow); opacity: 0.16; animation-duration: 19s; }
 
 .grid-overlay {
     position: absolute;
@@ -103,7 +105,9 @@ body::after {
     display: grid;
     place-items: center;
     border-radius: 10px;
-    background: linear-gradient(135deg, var(--pink), var(--cyan));
+    /* Hard split, not a blend, so the mark stays two distinct accents
+       even at small size instead of a muddy diagonal smear. */
+    background: linear-gradient(135deg, var(--pink) 50%, var(--cyan) 50%);
     color: #0a0b12;
 }
 .brand-mark i { width: 18px; height: 18px; stroke-width: 2.5; }
@@ -164,8 +168,10 @@ body::after {
     letter-spacing: -0.01em;
 }
 
+/* Hard color stop (not a smooth blend) so each word reads as a solid,
+   distinct accent instead of fading through a muddy purple midtone. */
 .grad-text {
-    background: linear-gradient(100deg, var(--pink), var(--cyan) 70%);
+    background: linear-gradient(90deg, var(--pink) 48%, var(--cyan) 52%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
