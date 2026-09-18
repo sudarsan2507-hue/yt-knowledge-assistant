@@ -139,27 +139,43 @@ def _thumb_data_uri(img):
         return None
 
 
+def _result(segments, status, message):
+    """Uniform return shape so callers always know WHY visuals are/aren't present."""
+    return {"segments": segments, "status": status, "message": message}
+
+
 def extract_visual_text(url):
     """
-    Return a list of {"time": "[MM:SS]", "text": ...} for on-screen text, or
-    [] if visual analysis isn't possible (missing deps, no captions on screen,
-    download failure). Never raises — visual analysis is best-effort.
+    Analyze a video's on-screen content and always report the outcome, so the UI
+    can tell the user whether this video can show images or not.
+
+    Returns {"segments": [...], "status": <code>, "message": <human text>} where
+    status is one of:
+      ok            - captured N on-screen frames (segments non-empty)
+      no_engine     - OCR/ffmpeg/Pillow not available on the server
+      download_failed - the video's frames couldn't be downloaded (blocked/unavailable)
+      no_text       - frames downloaded but no readable on-screen text was found
+      error         - an unexpected error occurred
+    Never raises — visual analysis is best-effort.
     """
     ffmpeg = _get_ffmpeg()
     if not ffmpeg:
         print("[VISUAL] ffmpeg unavailable; skipping visual analysis.")
-        return []
+        return _result([], "no_engine",
+                        "On-screen image analysis isn't available on the server (ffmpeg missing).")
 
     pytesseract = _get_tesseract()
     if not pytesseract:
         print("[VISUAL] No OCR engine (Tesseract) available; skipping visual analysis.")
-        return []
+        return _result([], "no_engine",
+                        "On-screen image analysis isn't available on the server (OCR engine not installed).")
 
     try:
         from PIL import Image
     except ImportError:
         print("[VISUAL] Pillow not installed; skipping visual analysis.")
-        return []
+        return _result([], "no_engine",
+                        "On-screen image analysis isn't available on the server (image library missing).")
 
     work_dir = tempfile.mkdtemp(prefix="visual_", dir=os.path.join(PROJECT_ROOT, "audio"))
     try:
@@ -167,7 +183,9 @@ def extract_visual_text(url):
         video_path = _download_video(url, work_dir)
         if not video_path:
             print("[VISUAL] Video download failed; skipping visual analysis.")
-            return []
+            return _result([], "download_failed",
+                           "Couldn't download this video's frames (YouTube blocked it or it's unavailable), "
+                           "so on-screen images can't be shown.")
 
         print("[VISUAL] Extracting keyframes...")
         frames = _extract_frames(ffmpeg, video_path, work_dir)
@@ -204,9 +222,14 @@ def extract_visual_text(url):
                 break
 
         print(f"[VISUAL] Captured {len(results)} distinct on-screen text blocks.")
-        return results
+        if results:
+            return _result(results, "ok",
+                           f"Captured {len(results)} on-screen moment(s) from this video.")
+        return _result([], "no_text",
+                       "This video doesn't appear to have readable on-screen text or slides.")
     except Exception as e:
         print(f"[VISUAL] Visual analysis error (ignored): {e}")
-        return []
+        return _result([], "error",
+                       "On-screen image analysis ran into an error for this video.")
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
