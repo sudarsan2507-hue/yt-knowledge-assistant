@@ -5,7 +5,9 @@ from backend.shared_model import get_model
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.path.join(ROOT_DIR, "embeddings", "video_embeddings.sqlite")
-TOP_K = 3
+# 3 chunks was too thin for anything beyond a one-line answer -- 6 gives the
+# model enough of the transcript to actually elaborate.
+TOP_K = 6
 
 
 def cosine_similarity(a, b):
@@ -58,6 +60,29 @@ def search(query, video_id=None):
 
     scored.sort(reverse=True, key=lambda x: x[0])
     return scored[:TOP_K]
+
+
+def get_video_title(video_id):
+    """
+    Look up the stored title (the 'source' column) for a video. This is
+    written on every processed video but was never read back anywhere --
+    similarity search alone can easily miss it (e.g. "what show is this?"
+    rarely embeds close to a transcript chunk), so callers should include
+    it in the LLM context directly rather than relying on retrieval to
+    surface it.
+    """
+    if not video_id or not os.path.exists(DB_PATH):
+        return None
+
+    conn = sqlite3.connect(DB_PATH)
+    cur = conn.cursor()
+    cur.execute(
+        "SELECT source FROM embeddings WHERE video_id = ? AND source IS NOT NULL LIMIT 1",
+        (video_id,),
+    )
+    row = cur.fetchone()
+    conn.close()
+    return row[0] if row else None
 
 
 def main():
