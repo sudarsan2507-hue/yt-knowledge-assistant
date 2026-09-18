@@ -130,14 +130,21 @@ def process_youtube_video(url, language_mode="original", analyze_visuals=False):
     # 2c. Optional: capture on-screen text (slides, code, formulas) via OCR.
     #     Best-effort — never blocks processing if it fails.
     visual_segments = []
+    visual_status = None    # machine-readable outcome code
+    visual_message = None   # human-readable outcome, so the UI can always explain itself
     if analyze_visuals:
         print("2c. Analyzing visuals (OCR on keyframes)...")
         try:
-            visual_segments = extract_visual_text(url)
-            print(f"   Captured {len(visual_segments)} on-screen text blocks.")
+            vis = extract_visual_text(url)
+            visual_segments = vis.get("segments", [])
+            visual_status = vis.get("status")
+            visual_message = vis.get("message")
+            print(f"   Visual status: {visual_status} ({len(visual_segments)} blocks)")
         except Exception as e:
             print(f"   Visual analysis skipped: {e}")
             visual_segments = []
+            visual_status = "error"
+            visual_message = "On-screen image analysis ran into an error for this video."
 
     # Build the text used for summary + retrieval: spoken transcript plus any
     # on-screen text, so the model can answer questions about slides/diagrams.
@@ -181,6 +188,8 @@ def process_youtube_video(url, language_mode="original", analyze_visuals=False):
 
     structure["transcript"] = display_transcript
     structure["visual"] = visual_segments
+    structure["visual_status"] = visual_status
+    structure["visual_message"] = visual_message
     structure["video_id"] = video_id
 
     # Cleanup: Delete audio file to save space (only if we downloaded one)
