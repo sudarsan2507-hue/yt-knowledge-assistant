@@ -4,135 +4,201 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>YT Knowledge Assistant </title>
-    <!-- Anime-style fonts -->
+    <title>YT Knowledge Assistant</title>
+    <meta name="description" content="Analyze any YouTube video — summary, topics, transcript, on-screen text, and Q&amp;A.">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230b0c16'/%3E%3Cpath d='M11 9v14l12-7z' fill='%2300f0ff'/%3E%3C/svg%3E">
     <link
-        href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;600;800&family=M+PLUS+Rounded+1c:wght@400;700;900&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700;800&family=M+PLUS+Rounded+1c:wght@400;700;900&family=JetBrains+Mono:wght@400;600&display=swap"
         rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/lucide/0.263.1/lucide.min.js"></script>
-    <link rel="stylesheet" href="style.css?v=6">
-    <style>
-        /* Inline styles moved to style.css */
-    </style>
+    <link rel="stylesheet" href="style.css?v=19">
 </head>
 
 <body>
-    <!-- Background Decor -->
-    <div class="decor-circle" style="top: 10%; left: 10%; width: 300px; height: 300px; background: var(--anime-pink);">
+    <!-- Ambient mesh-gradient backdrop -->
+    <div class="mesh-bg" aria-hidden="true">
+        <div class="mesh-blob mesh-1"></div>
+        <div class="mesh-blob mesh-2"></div>
+        <div class="mesh-blob mesh-3"></div>
+        <div class="grid-overlay"></div>
     </div>
-    <div class="decor-circle"
-        style="bottom: 10%; right: 10%; width: 400px; height: 400px; background: var(--anime-cyan);"></div>
 
-    <div class="container">
-        <header>
-            <div id="connectionStatus" class="status-badge disconnected">
-                <i data-lucide="wifi-off"></i> <span id="statusText">Checking...</span>
-            </div>
-            <h1 class="anime-title">KNOWLEDGE<br>ASSISTANT</h1>
-        </header>
-
-        <!-- INPUT SECTION -->
-        <div class="anime-card">
-            <h2 style="margin-top: 0; display: flex; align-items: center; gap: 0.5rem; color: var(--anime-yellow);">
-                <i data-lucide="play-circle"></i> START ANALYSIS
-            </h2>
-            <div class="input-container">
-                <div class="input-row">
-                    <div class="language-group">
-                        <div class="custom-select-wrapper">
-                            <select id="languageSelect" class="language-dropdown">
-                                <option value="original">Original Language</option>
-                                <option value="english">Translate to English</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="url-group">
-                        <input type="text" id="videoUrl" placeholder="Paste YouTube Link here...">
-                        <button class="action-btn" onclick="processVideo()" id="processBtn">GO!</button>
-                    </div>
-                </div>
-                <label class="visual-toggle" for="analyzeVisuals" title="Reads on-screen text from slides/diagrams via OCR. Slower — downloads the video.">
-                    <input type="checkbox" id="analyzeVisuals">
-                    <i data-lucide="image"></i> Analyze visuals (slides &amp; on-screen text) — slower
-                </label>
-            </div>
-
-            <div id="loadingState" class="loading-overlay">
-                <div class="loading-text">WORKING ON IT... (~´･_･`)~</div>
-                <p style="color: var(--anime-text); font-size: 0.9rem;">(This might take a moment, please wait!)</p>
-            </div>
-
-            <!-- Error Container -->
-            <div id="errorContainer" class="error-message" style="display: none;">
-                <div class="error-icon">
-                    <i data-lucide="alert-triangle"></i>
-                </div>
-                <div class="error-content">
-                    <h3 style="margin: 0; color: #ff0050;">OOPS! ERROR DECTECTED</h3>
-                    <p id="errorText" style="margin: 0.5rem 0 0; color: white;">Something went wrong...</p>
-                </div>
-                <button onclick="document.getElementById('errorContainer').style.display='none'" class="close-error">
-                    <i data-lucide="x"></i>
-                </button>
-            </div>
+    <!-- Top navigation rail -->
+    <nav class="topnav">
+        <div class="brand">
+            <span class="brand-mark"><i data-lucide="sparkles"></i></span>
+            <span class="brand-word">KNOWLEDGE<em>.assistant</em></span>
         </div>
+        <div id="connectionStatus" class="status-badge disconnected">
+            <i data-lucide="wifi-off"></i> <span id="statusText">Checking...</span>
+        </div>
+    </nav>
+
+    <div class="shell">
+
+        <!-- HERO / CONSOLE -->
+        <section class="hero">
+            <div class="hero-copy">
+                <span class="hero-eyebrow"><i data-lucide="zap"></i> Turn any video into answers</span>
+                <h1 class="hero-title">Watch less.<br><span class="grad-text">Know more.</span></h1>
+                <p class="hero-sub">Paste a YouTube link. Get a structured breakdown, the full transcript, on-screen
+                    slide text, and a chat that actually knows the video.</p>
+                <div class="hero-stats">
+                    <div class="hero-stat"><strong>3</strong><span>AI passes</span></div>
+                    <div class="hero-stat"><strong>OCR</strong><span>slide reading</span></div>
+                    <div class="hero-stat"><strong>RAG</strong><span>grounded Q&amp;A</span></div>
+                </div>
+            </div>
+
+            <!-- Console card: the input panel, styled as a floating glass console -->
+            <div class="console-card" id="consoleCard">
+                <div class="console-head">
+                    <span class="console-dot dot-pink"></span>
+                    <span class="console-dot dot-cyan"></span>
+                    <span class="console-dot dot-yellow"></span>
+                    <span class="console-label"><i data-lucide="terminal"></i> analyze.run</span>
+                </div>
+
+                <div class="console-body">
+                    <label class="field-label" for="videoUrl">Video URL</label>
+                    <div class="url-group">
+                        <i data-lucide="link-2" class="field-icon"></i>
+                        <input type="text" id="videoUrl" placeholder="https://youtube.com/watch?v=...">
+                    </div>
+
+                    <div class="console-row">
+                        <div class="field-block">
+                            <label class="field-label" for="languageSelect">Language</label>
+                            <div class="custom-select-wrapper">
+                                <select id="languageSelect" class="language-dropdown">
+                                    <option value="original">Original Language</option>
+                                    <option value="english">Translate to English</option>
+                                </select>
+                            </div>
+                        </div>
+                        <button class="action-btn" onclick="processVideo()" id="processBtn">
+                            <i data-lucide="play"></i> RUN
+                        </button>
+                    </div>
+
+                    <label class="visual-toggle" for="analyzeVisuals"
+                        title="Reads on-screen text from slides/diagrams via OCR. Slower — downloads the video.">
+                        <input type="checkbox" id="analyzeVisuals">
+                        <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                        <i data-lucide="image"></i> Analyze visuals (slides &amp; on-screen text) — slower
+                    </label>
+                </div>
+
+                <div id="loadingState" class="loading-overlay">
+                    <div class="loading-text">WORKING ON IT... (~´･_･`)~</div>
+                    <p class="loading-sub">This might take a moment, please wait!</p>
+                    <div class="skeleton-wrap" aria-hidden="true">
+                        <div class="sk sk-line sk-title"></div>
+                        <div class="sk sk-line sk-sub"></div>
+                        <div class="sk sk-card"></div>
+                        <div class="sk sk-card"></div>
+                    </div>
+                </div>
+
+                <div id="errorContainer" class="error-message" style="display: none;">
+                    <div class="error-icon"><i data-lucide="alert-triangle"></i></div>
+                    <div class="error-content">
+                        <h3>SOMETHING WENT WRONG</h3>
+                        <p id="errorText">Something went wrong...</p>
+                    </div>
+                    <button onclick="document.getElementById('errorContainer').style.display='none'"
+                        class="close-error">
+                        <i data-lucide="x"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- EMPTY / HOW-IT-WORKS STATE (shown until the first analysis) -->
+        <section id="emptyState" class="empty-state">
+            <div class="how-grid">
+                <div class="how-tile how-tile-big">
+                    <span class="how-num">01</span>
+                    <i data-lucide="link-2"></i>
+                    <h3>Drop a link</h3>
+                    <p>Any public YouTube video. Captions are used when available; audio is transcribed otherwise.</p>
+                </div>
+                <div class="how-tile">
+                    <span class="how-num">02</span>
+                    <i data-lucide="list-tree"></i>
+                    <h3>Get structure</h3>
+                    <p>Topics, subtopics, and a plain-language summary.</p>
+                </div>
+                <div class="how-tile">
+                    <span class="how-num">03</span>
+                    <i data-lucide="image"></i>
+                    <h3>Read the slides</h3>
+                    <p>On-screen text and diagrams, captured frame by frame.</p>
+                </div>
+                <div class="how-tile how-tile-wide">
+                    <span class="how-num">04</span>
+                    <i data-lucide="message-circle"></i>
+                    <h3>Ask anything</h3>
+                    <p>Chat with the video, or with one specific on-screen moment.</p>
+                </div>
+            </div>
+        </section>
 
         <!-- RESULT SECTION -->
         <div id="resultsArea">
-            <div class="anime-card">
-                <div class="summary-block">
-                    <h2 id="videoTitle" style="color: white; margin-top: 0;">Title Load...</h2>
-                    <p id="mainSummary" style="line-height: 1.6;">Summary loading...</p>
-                </div>
 
+            <section class="summary-panel">
+                <div class="summary-glow" aria-hidden="true"></div>
+                <span class="panel-eyebrow"><i data-lucide="file-text"></i> Summary</span>
+                <h2 id="videoTitle" class="video-title">Title Load...</h2>
+                <p id="mainSummary" class="video-summary">Summary loading...</p>
+            </section>
+
+            <section class="topics-section">
+                <span class="panel-eyebrow"><i data-lucide="list-tree"></i> Topic breakdown</span>
                 <div class="topic-container" id="topicsContainer">
                     <!-- Javascript injects here -->
                 </div>
+            </section>
 
-                <!-- ON-SCREEN TEXT (VISUALS) -->
-                <div id="visualSection" style="display:none; margin-top: 2rem;">
-                    <h2 style="display:flex; align-items:center; gap:0.5rem; color: var(--anime-pink);">
-                        <i data-lucide="image"></i> ON-SCREEN TEXT (Slides &amp; Visuals)
-                    </h2>
-                    <div id="visualBox" class="visual-box">
-                        <!-- Visual OCR blocks injected here -->
-                    </div>
+            <!-- ON-SCREEN TEXT (VISUALS) -->
+            <section id="visualSection" class="visual-section" style="display:none;">
+                <span class="panel-eyebrow accent-pink"><i data-lucide="image"></i> On-screen text</span>
+                <div id="visualBox" class="visual-box">
+                    <!-- Visual OCR blocks injected here -->
                 </div>
+            </section>
 
-                <!-- TRANSCRIPT TOGGLE -->
-                <div style="margin-top: 2rem;">
-                    <button class="action-btn"
-                        style="background: transparent; color: var(--anime-cyan); border-color: var(--anime-cyan); font-size: 1rem;"
-                        onclick="toggleTranscript()">
-                        SHOW FULL TRANSCRIPT
-                    </button>
-                    <div id="transcriptBox"
-                        style="display:none; margin-top: 1rem; max-height: 300px; overflow-y: auto; background: rgba(0,0,0,0.4); padding: 1rem; border-radius: 12px; font-family: monospace; font-size: 0.9rem;">
-                        <!-- Transcript injected here -->
-                    </div>
+            <!-- TRANSCRIPT TOGGLE -->
+            <section class="transcript-section">
+                <button class="ghost-btn" onclick="toggleTranscript()">
+                    <i data-lucide="scroll-text"></i> SHOW FULL TRANSCRIPT
+                </button>
+                <div id="transcriptBox" class="transcript-box" style="display:none;">
+                    <!-- Transcript injected here -->
                 </div>
-            </div>
+            </section>
 
             <!-- CHAT SECTION -->
-            <div class="anime-card" style="margin-top: 2rem;">
-                <h2 style="margin-top: 0; color: var(--anime-cyan);">
-                    <i data-lucide="message-circle"></i> ASK ME ANYTHING
-                </h2>
-                <div class="chat-input-row">
-                    <input type="text" id="chatInput" placeholder="Type your question..."
-                        onkeydown="if(event.key==='Enter') sendChat()">
-                    <button class="action-btn send-btn" onclick="sendChat()" id="chatBtn">SEND</button>
-                </div>
+            <section class="chat-panel">
+                <span class="panel-eyebrow accent-cyan"><i data-lucide="message-circle"></i> Ask me anything</span>
                 <div class="chat-box" id="chatBox">
                     <div class="msg ai">
                         <strong>AI Buddy:</strong> Ready to help! (≧◡≦)
                     </div>
                 </div>
-            </div>
+                <div class="chat-input-row">
+                    <input type="text" id="chatInput" placeholder="Type your question..."
+                        onkeydown="if(event.key==='Enter') sendChat()">
+                    <button class="action-btn send-btn" onclick="sendChat()" id="chatBtn">
+                        <i data-lucide="send"></i>
+                    </button>
+                </div>
+            </section>
         </div>
     </div>
 
-    <script src="script.js?v=6"></script>
+    <script src="script.js?v=19"></script>
 </body>
 
 </html>
