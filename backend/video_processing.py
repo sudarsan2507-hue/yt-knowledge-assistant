@@ -13,6 +13,10 @@ client = Groq(
     api_key=os.environ.get("GROQ_API_KEY"),
 )
 
+# Text model used for summarization. Overridable via env so a deprecated
+# model id doesn't require a code change.
+TEXT_MODEL = os.environ.get("GROQ_TEXT_MODEL", "openai/gpt-oss-120b")
+
 def generate_structured_summary(text, language_mode="original"):
     """
     Generates a Topic/Subtopic structure from the transcript using Groq Llama 3.
@@ -47,7 +51,7 @@ def generate_structured_summary(text, language_mode="original"):
 
     try:
         response = client.chat.completions.create(
-            model="llama-3.3-70b-versatile", # Powerful model for summarization
+            model=TEXT_MODEL,
             messages=[
                 {"role": "system", "content": "You are a helpful assistant that summarizes video content into structured JSON. You output ONLY JSON."},
                 {"role": "user", "content": prompt}
