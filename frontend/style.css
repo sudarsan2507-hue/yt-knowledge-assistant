@@ -149,9 +149,7 @@ body::after {
 .hero-copy { padding-top: 0.5rem; }
 
 .hero-eyebrow {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
+    display: inline-block;
     font-family: var(--font-mono);
     font-size: 0.78rem;
     text-transform: uppercase;
@@ -162,7 +160,6 @@ body::after {
     padding: 0.35rem 0.75rem;
     border-radius: 999px;
 }
-.hero-eyebrow i { width: 13px; height: 13px; }
 
 .hero-title {
     font-family: var(--font-cute);
