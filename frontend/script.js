@@ -15,7 +15,41 @@ document.addEventListener('DOMContentLoaded', () => {
     setInterval(checkBackendHealth, 5000);
 
     initSpotlightBorder();
+    onUrlInput();   // sync the clear-button visibility if the field is pre-filled (e.g. browser autofill)
 });
+
+// --- URL FIELD: clear button + one-tap paste ---
+
+function onUrlInput() {
+    const input = document.getElementById('videoUrl');
+    const clearBtn = document.getElementById('urlClearBtn');
+    if (!input || !clearBtn) return;
+    clearBtn.style.display = input.value.trim() ? 'flex' : 'none';
+}
+
+function clearUrl() {
+    const input = document.getElementById('videoUrl');
+    input.value = '';
+    onUrlInput();
+    input.focus();
+}
+
+async function pasteUrl() {
+    const input = document.getElementById('videoUrl');
+    try {
+        const text = await navigator.clipboard.readText();
+        if (text) {
+            input.value = text.trim();
+            onUrlInput();
+            input.focus();
+        }
+    } catch (e) {
+        // Clipboard permission denied or unavailable (e.g. insecure context) --
+        // fall back to just focusing the field so the user can paste manually.
+        console.warn('Clipboard read unavailable:', e.message);
+        input.focus();
+    }
+}
 
 // Spotlight-border: the console card's border glow tracks the cursor via
 // CSS custom properties (--mx/--my), read by a radial-gradient mask in CSS.
@@ -207,17 +241,20 @@ function setLoading(isLoading) {
 
     const emptyState = document.getElementById('emptyState');
 
+    // Set via innerHTML (not innerText) so the button's arrow icon survives
+    // the swap instead of being permanently wiped on the first loading cycle.
     if (isLoading) {
         btn.disabled = true;
-        btn.innerText = "WAIT...";
+        btn.innerHTML = 'WAIT...';
         indicator.style.display = 'block';
         if (emptyState) emptyState.style.display = 'none';   // clear the empty state while working
         startFactRotation();
     } else {
         btn.disabled = false;
-        btn.innerText = "GO!";
+        btn.innerHTML = 'GO! <i data-lucide="arrow-right"></i>';
         indicator.style.display = 'none';
         stopFactRotation();
+        if (window.lucide) lucide.createIcons();   // re-render the restored icon
     }
 }
 

@@ -61,8 +61,18 @@
                 <div class="console-body">
                     <label class="field-label" for="videoUrl">Video URL</label>
                     <div class="url-group">
-                        <i data-lucide="link-2" class="field-icon"></i>
-                        <input type="text" id="videoUrl" placeholder="https://youtube.com/watch?v=...">
+                        <div class="url-input-wrap">
+                            <i data-lucide="link-2" class="field-icon"></i>
+                            <input type="text" id="videoUrl" placeholder="Paste your YouTube link here..."
+                                oninput="onUrlInput()">
+                            <button type="button" class="url-clear-btn" id="urlClearBtn" onclick="clearUrl()"
+                                title="Clear" style="display:none;">
+                                <i data-lucide="x"></i>
+                            </button>
+                        </div>
+                        <button type="button" class="paste-btn" onclick="pasteUrl()" title="Paste from clipboard">
+                            <i data-lucide="clipboard"></i> Paste
+                        </button>
                     </div>
 
                     <div class="console-row">
@@ -75,17 +85,22 @@
                                 </select>
                             </div>
                         </div>
-                        <button class="action-btn" onclick="processVideo()" id="processBtn">
-                            <i data-lucide="play"></i> RUN
-                        </button>
+
+                        <div class="field-block visual-field-block">
+                            <label class="field-label" for="analyzeVisuals">Analyze visuals <span
+                                    class="field-label-sub">(slides &amp; on-screen text)</span></label>
+                            <label class="visual-toggle" for="analyzeVisuals"
+                                title="Reads on-screen text from slides/diagrams via OCR. Slower — downloads the video.">
+                                <input type="checkbox" id="analyzeVisuals">
+                                <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                                <span>Include slide text and visuals (slower)</span>
+                            </label>
+                        </div>
                     </div>
 
-                    <label class="visual-toggle" for="analyzeVisuals"
-                        title="Reads on-screen text from slides/diagrams via OCR. Slower — downloads the video.">
-                        <input type="checkbox" id="analyzeVisuals">
-                        <span class="toggle-track"><span class="toggle-thumb"></span></span>
-                        <i data-lucide="image"></i> Analyze visuals (slides &amp; on-screen text) — slower
-                    </label>
+                    <button class="action-btn action-btn-full" onclick="processVideo()" id="processBtn">
+                        GO! <i data-lucide="arrow-right"></i>
+                    </button>
                 </div>
 
                 <div id="loadingState" class="loading-overlay">
@@ -198,7 +213,7 @@
     </div>
 
     <script src="icons.js?v=1"></script>
-    <script src="script.js?v=20"></script>
+    <script src="script.js?v=21"></script>
 </body>
 
 </html>
