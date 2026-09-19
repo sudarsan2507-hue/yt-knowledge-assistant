@@ -1,6 +1,15 @@
 // --- SAFE INITIALIZATION BLOCK ---
-// STRICT LOCAL DEVELOPMENT CONFIGURATION
-const API_BASE = 'http://127.0.0.1:8000';
+// The API is always same-origin (this page is served BY the backend), so
+// derive the base URL from wherever the page was actually loaded instead of
+// hardcoding 127.0.0.1. A hardcoded loopback address breaks in two ways once
+// the app is reached through anything other than localhost directly:
+//   1. Mixed content: an HTTPS tunnel/forward page cannot fetch a plain-HTTP
+//      URL -- browsers block it outright.
+//   2. Wrong host: "127.0.0.1" from a remote viewer's browser means THEIR
+//      machine, not the server -- so even over HTTP it would still fail.
+// window.location.origin is always correct: http://127.0.0.1:8000 locally,
+// https://<forwarded-id>-8000... through a VS Code port-forward/tunnel, etc.
+const API_BASE = window.location.origin;
 
 // Wait for DOM
 document.addEventListener('DOMContentLoaded', () => {
@@ -135,6 +144,9 @@ async function processVideo() {
         const endpoint = `${API_BASE}/process_video`;
         const payload = { url: url, language_mode: languageMode, analyze_visuals: analyzeVisuals };
 
+        // This POST returns almost immediately (a job id, not the result) --
+        // the backend runs the actual processing in a background thread.
+        // See pollJobUntilDone() below for why this matters.
         const response = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -164,11 +176,14 @@ async function processVideo() {
         }
 
         if (data.error) throw new Error(data.error);
+        if (!data.job_id) throw new Error('Server did not return a job id.');
+
+        const result = await pollJobUntilDone(data.job_id);
 
         // Remember which video this is so questions are scoped to it.
-        currentVideoId = data.video_id || null;
+        currentVideoId = result.video_id || null;
 
-        renderResults(data);
+        renderResults(result);
 
     } catch (error) {
         console.error("[Frontend] Processing failed:", error);
@@ -188,6 +203,56 @@ async function processVideo() {
     } finally {
         setLoading(false);
     }
+}
+
+// --- Async job polling ---
+//
+// process_video hands back a job_id immediately; the real work happens in a
+// background thread server-side. Polling here in short, fast requests is
+// what actually fixes long-processing 504s through proxies/tunnels -- no
+// single HTTP connection has to survive the full multi-minute duration
+// anymore, only these quick status checks do.
+
+const JOB_POLL_INTERVAL_MS = 2000;
+const JOB_POLL_TIMEOUT_MS = 10 * 60 * 1000;   // 10 min safety cap, well above worst-case processing time
+
+function pollJobUntilDone(jobId) {
+    return new Promise((resolve, reject) => {
+        const startedAt = Date.now();
+
+        const tick = async () => {
+            if (Date.now() - startedAt > JOB_POLL_TIMEOUT_MS) {
+                reject(new Error('Processing is taking unusually long. Please try again.'));
+                return;
+            }
+            try {
+                const res = await fetch(`${API_BASE}/job_status/${jobId}`);
+                if (res.status === 404) {
+                    reject(new Error('Job not found (the server may have restarted). Please try again.'));
+                    return;
+                }
+                if (!res.ok) throw new Error(`Status check failed: ${res.status}`);
+
+                const job = await res.json();
+
+                if (job.status === 'done') {
+                    resolve(job.result);
+                } else if (job.status === 'error') {
+                    reject(new Error(job.error || 'Processing failed.'));
+                } else {
+                    // 'queued' or 'processing' -- keep polling
+                    setTimeout(tick, JOB_POLL_INTERVAL_MS);
+                }
+            } catch (e) {
+                // A single failed poll (transient network hiccup) shouldn't
+                // kill the whole flow -- retry rather than aborting outright.
+                console.warn('Poll attempt failed, retrying:', e.message);
+                setTimeout(tick, JOB_POLL_INTERVAL_MS);
+            }
+        };
+
+        tick();
+    });
 }
 
 async function sendChat() {
