@@ -1,5 +1,4 @@
 import os
-import json
 import sqlite3
 import numpy as np
 from backend.shared_model import get_model

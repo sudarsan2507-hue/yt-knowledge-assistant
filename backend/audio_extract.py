@@ -103,7 +103,7 @@ def extract_audio(youtube_url: str):
         if ffmpeg_bin:
              cmd.extend(["--ffmpeg-location", ffmpeg_bin])
              print(f"DEBUG: Adding ffmpeg: {ffmpeg_bin}")
-    except:
+    except Exception:
         pass
 
     cmd.append(youtube_url)

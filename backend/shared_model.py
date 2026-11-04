@@ -1,5 +1,4 @@
 import os
-import sys
 
 # Limit threads to reduce memory usage on Render free tier
 os.environ["OMP_NUM_THREADS"] = "1"
