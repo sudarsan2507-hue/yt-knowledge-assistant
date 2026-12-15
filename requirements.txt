@@ -11,3 +11,6 @@ gunicorn
 imageio-ffmpeg
 pytesseract
 pillow
+
+# backend/test_system.py (end-to-end check against a running server)
+requests
